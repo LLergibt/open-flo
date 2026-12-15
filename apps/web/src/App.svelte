@@ -53,9 +53,11 @@
     try {
       const setup = await api.setupStatus();
       if (!mounted || current !== generation) return;
-      needsSetup = setup;
-      if (setup) { user = null; void forgetCalendar(); }
-      if (!setup) {
+      needsSetup = setup.needsSetup;
+      if (needsSetup || !setup.checkSession) {
+        user = null;
+        void forgetCalendar();
+      } else {
         try {
           const restored = await api.me();
           if (!mounted || current !== generation) return;
@@ -122,6 +124,16 @@
       loggingOut = false;
     }
   }
+
+  // Keep the initial offline shell download out of the sign-in request chain.
+  let registrationStarted = false;
+  $effect(() => {
+    if (phase !== 'ready' || registrationStarted || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    registrationStarted = true;
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Calendar still works online when service workers are unavailable.
+    });
+  });
 
   onMount(() => {
     mounted = true;

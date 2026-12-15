@@ -7,12 +7,14 @@ import type { CreateUser, Invite, InvitePreview, InviteRegistration, Pair, User 
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
+  readonly stage?: string;
 
-  constructor(code: string, status: number = 0) {
+  constructor(code: string, status: number = 0, stage?: string) {
     super(code);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
+    this.stage = stage;
   }
 }
 
@@ -31,6 +33,9 @@ const messages: Record<string, string> = {
 };
 
 export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'timeout' && error.stage) {
+    return error.stage + '. ' + messages.timeout;
+  }
   return error instanceof ApiError
     ? messages[error.code] ?? 'Не удалось выполнить запрос. Повторите попытку.'
     : 'Не удалось выполнить запрос. Повторите попытку.';
@@ -67,7 +72,8 @@ async function send(path: string, init: RequestInit = {}): Promise<unknown> {
     let value: unknown;
     try {
       value = await response.json();
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
       if (!response.ok) throw new ApiError(response.status === 401 ? 'unauthorized' : 'internal_error', response.status);
       throw new ApiError('invalid_response', response.status);
     }
@@ -77,7 +83,15 @@ async function send(path: string, init: RequestInit = {}): Promise<unknown> {
     return value;
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError(controller.signal.aborted ? 'timeout' : 'network_error');
+    if (controller.signal.aborted) {
+      const stage = new Map([
+        ['/api/setup/status', 'Проверка настройки'],
+        ['/api/me', 'Проверка аккаунта'],
+        ['/api/auth/refresh', 'Обновление сессии'],
+      ]).get(path);
+      throw new ApiError('timeout', 0, stage);
+    }
+    throw new ApiError('network_error');
   } finally {
     window.clearTimeout(timeout);
   }
@@ -161,10 +175,11 @@ export const api = {
   async deletePartnerDiary(pair: string, date: string, viewer: string): Promise<void> {
     await authenticated('/api/partner-diary/' + encodeURIComponent(pair) + '/' + encodeURIComponent(date), calendarRequest('DELETE', undefined, viewer));
   },
-  async setupStatus(): Promise<boolean> {
+  async setupStatus() {
     const value = await send('/api/setup/status');
     if (!isRecord(value) || typeof value.needs_setup !== 'boolean') throw new ApiError('invalid_response');
-    return value.needs_setup;
+    // Servers predating the hint must still attempt session restoration.
+    return { needsSetup: value.needs_setup, checkSession: value.has_session_cookie !== false };
   },
   async me(): Promise<User> {
     return parseUser(await authenticated('/api/me'));

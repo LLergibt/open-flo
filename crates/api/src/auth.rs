@@ -906,12 +906,20 @@ async fn me(State(state): State<AuthState>, headers: HeaderMap) -> Result<Json<U
 
 async fn setup_status(
     State(state): State<AuthState>,
+    headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, AuthError> {
     let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE role='admin'")
         .fetch_one(&state.pool)
         .await
         .map_err(|_| AuthError::internal())?;
-    Ok(Json(serde_json::json!({"needs_setup": count == 0})))
+    // Only a startup hint. Invalid or ambiguous cookies still go through normal auth.
+    let has_session_cookie = ["flo_access", "flo_refresh"]
+        .iter()
+        .any(|name| !matches!(cookie_value(&headers, name), Ok(None)));
+    Ok(Json(serde_json::json!({
+        "needs_setup": count == 0,
+        "has_session_cookie": has_session_cookie,
+    })))
 }
 
 fn conflict_or_internal(error: sqlx::Error) -> AuthError {

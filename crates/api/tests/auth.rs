@@ -123,6 +123,26 @@ fn timestamp() -> i64 {
 }
 
 #[tokio::test]
+async fn setup_distinguishes_session_cookies_without_exposing_values() {
+    let fixture = Fixture::new().await;
+    for (cookie, present) in [
+        ("other=test", false),
+        ("flo_access=test", true),
+        ("other=test; flo_refresh=test", true),
+    ] {
+        let (status, headers, body) = fixture
+            .request("GET", "/api/setup/status", None, &[("cookie", cookie)])
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["cache-control"], "no-store");
+        assert_eq!(
+            body,
+            json!({"needs_setup":true,"has_session_cookie":present})
+        );
+    }
+}
+
+#[tokio::test]
 async fn bootstrap_password_validation_and_login_errors() {
     let fixture = Fixture::new().await;
     assert_eq!(
@@ -130,7 +150,7 @@ async fn bootstrap_password_validation_and_login_errors() {
             .request("GET", "/api/setup/status", None, &[])
             .await
             .2,
-        json!({"needs_setup":true})
+        json!({"needs_setup":true,"has_session_cookie":false})
     );
     let admin = fixture.admin().await;
     assert_eq!(
@@ -138,7 +158,7 @@ async fn bootstrap_password_validation_and_login_errors() {
             .request("GET", "/api/setup/status", None, &[])
             .await
             .2,
-        json!({"needs_setup":false})
+        json!({"needs_setup":false,"has_session_cookie":false})
     );
     assert!(
         bootstrap_admin(&fixture.pool, "another-admin", "Другой", PASSWORD.into())

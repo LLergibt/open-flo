@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { api, ApiError, onSessionExpired } from '../src/lib/api.ts';
+import { api, ApiError, errorMessage, onSessionExpired } from '../src/lib/api.ts';
 
 const originalFetch = globalThis.fetch;
 const originalWindow = globalThis.window;
@@ -194,4 +194,25 @@ test('administrative invitation creates an unpaired tracker and cannot accept an
   assert.equal((await api.registerInvite(input)).pair, null);
   globalThis.fetch = async () => json({ user, pair: null }, 201);
   await assert.rejects(api.registerInvite(input), (error) => error.code === 'invalid_response');
+});
+
+test('only an explicit absent session skips restoration on a configured server', async () => {
+  for (const hint of [false, true, undefined]) {
+    globalThis.fetch = async () => json({ needs_setup: false, has_session_cookie: hint });
+    assert.deepEqual(await api.setupStatus(), { needsSetup: false, checkSession: hint !== false });
+  }
+});
+
+test('a stalled response body is a 15 second timeout, even after HTTP 401 headers', async () => {
+  const previous = window.setTimeout;
+  let delay;
+  window.setTimeout = (abort, ms) => { delay = ms; return previous(abort, 0); };
+  globalThis.fetch = async (_, { signal }) => ({
+    ok: false, status: 401,
+    json: () => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+  });
+  try {
+    await assert.rejects(api.me(), (error) => error.code === 'timeout' && errorMessage(error).includes('Проверка аккаунта'));
+    assert.equal(delay, 15000);
+  } finally { window.setTimeout = previous; }
 });

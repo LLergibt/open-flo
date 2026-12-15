@@ -9,6 +9,7 @@ server {
     listen [::]:443 ssl;
     server_name @DOMAIN@;
     server_tokens off;
+    http2 on;
     ssl_certificate /tls/@DOMAIN@/current/fullchain.pem;
     ssl_certificate_key /tls/@DOMAIN@/current/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -33,6 +34,10 @@ server {
     }
 
     location / {
+        gzip on;
+        gzip_min_length 1024;
+        gzip_types text/css application/javascript text/javascript;
+        gzip_vary on;
         try_files $uri $uri/ /index.html;
     }
 }
