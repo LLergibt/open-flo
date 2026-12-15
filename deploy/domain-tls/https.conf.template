@@ -1,10 +1,16 @@
 server {
     listen 443 ssl default_server;
     listen [::]:443 ssl default_server;
-    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name @DOMAIN@;
     server_tokens off;
-    ssl_certificate /tls/current/fullchain.pem;
-    ssl_certificate_key /tls/current/privkey.pem;
+    ssl_certificate /tls/@DOMAIN@/current/fullchain.pem;
+    ssl_certificate_key /tls/@DOMAIN@/current/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     root /usr/share/nginx/html;
     index index.html;

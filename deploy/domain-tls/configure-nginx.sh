@@ -4,9 +4,10 @@ set -eu
 conf=/etc/nginx/conf.d/default.conf
 stage=$(mktemp /etc/nginx/conf.d/.default.XXXXXX)
 trap 'rm -f "$stage"' EXIT
-if [ -s /tls/current/fullchain.pem ] && [ -s /tls/current/privkey.pem ]; then
-    sed "s|@HTTP_ACTION@|return 308 ${PUBLIC_ORIGIN}\$request_uri;|" /deploy/http.conf.template > "$stage"
-    cat /deploy/https.conf >> "$stage"
+cert_dir="/tls/${FLO_DOMAIN:?}/current"
+if [ -s "$cert_dir/fullchain.pem" ] && [ -s "$cert_dir/privkey.pem" ]; then
+    sed "s|@HTTP_ACTION@|return 308 https://${FLO_DOMAIN}\$request_uri;|" /deploy/http.conf.template > "$stage"
+    sed "s|@DOMAIN@|$FLO_DOMAIN|g" /deploy/https.conf.template >> "$stage"
 else
     sed 's|@HTTP_ACTION@|return 404;|' /deploy/http.conf.template > "$stage"
 fi

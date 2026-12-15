@@ -15,8 +15,8 @@ fi
 username="${1:-root}"
 display_name="${2:-root}"
 if [ "$mode" = docker ]; then
-  if [ ! -s .env.ip-tls ]; then
-    echo "Run scripts/ip-tls.sh init first to configure production Compose." >&2
+  if [ ! -s .env.domain-tls ]; then
+    echo "Run scripts/domain-tls.sh init first to configure production Compose." >&2
     exit 1
   fi
   if docker compose version >/dev/null 2>&1; then
@@ -27,8 +27,8 @@ if [ "$mode" = docker ]; then
     echo "Docker Compose is required for --docker." >&2
     exit 1
   fi
-  unset PUBLIC_ORIGIN
-  exec "${compose[@]}" -p open-source-flo --env-file .env.ip-tls -f compose.prod.yaml \
+  unset FLO_DOMAIN
+  exec "${compose[@]}" -p open-source-flo --env-file .env.domain-tls -f compose.prod.yaml \
     exec api flo-api create-admin --username "$username" --display-name "$display_name"
 fi
 

@@ -8,8 +8,8 @@ services:
       BIND_ADDR: 0.0.0.0:8080
       DATABASE_URL: sqlite:///data/flo.db
       JWT_SECRET_FILE: /data/jwt.key
-      PUBLIC_APP_URL: ${PUBLIC_ORIGIN:?Run scripts/ip-tls.sh init first}
-      TRUSTED_ORIGINS: ${PUBLIC_ORIGIN:?Run scripts/ip-tls.sh init first}
+      PUBLIC_APP_URL: https://${FLO_DOMAIN:?Run scripts/domain-tls.sh init first}
+      TRUSTED_ORIGINS: https://${FLO_DOMAIN:?Run scripts/domain-tls.sh init first}
       COOKIE_SECURE: "true"
     volumes:
       - flo-data:/data
@@ -20,13 +20,13 @@ services:
       context: .
       dockerfile: deploy/Dockerfile.web
     environment:
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Run scripts/ip-tls.sh init first}
+      FLO_DOMAIN: ${FLO_DOMAIN:?Run scripts/domain-tls.sh init first}
     entrypoint: ["/bin/sh", "/deploy/configure-nginx.sh", "start"]
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./deploy/ip-tls:/deploy:ro
+      - ./deploy/domain-tls:/deploy:ro
       - acme-webroot:/var/www/acme:ro
       - nginx-tls:/tls:ro
     depends_on:
@@ -35,9 +35,11 @@ services:
 
   certbot:
     image: certbot/certbot:v5.10.0
+    environment:
+      FLO_DOMAIN: ${FLO_DOMAIN:?Run scripts/domain-tls.sh init first}
     profiles: ["certificate"]
     volumes:
-      - ./deploy/ip-tls:/deploy:ro
+      - ./deploy/domain-tls:/deploy:ro
       - acme-state:/etc/letsencrypt
       - acme-webroot:/var/www/acme
       - nginx-tls:/tls

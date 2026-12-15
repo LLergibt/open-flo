@@ -24,21 +24,20 @@ Open Flo развивается как open-source альтернатива Flo 
 
 ## Развёртывание на своём сервере
 
-Для готового сценария по IP нужен Linux с Docker Engine, Docker Compose, Git, Python 3 и systemd. У сервера должен быть публичный IP, доступный извне по TCP-портам **80** и **443**. Порт 80 используется для выпуска и продления сертификата, порт 443 — для приложения. Домен не обязателен.
+Для установки нужны Linux, Docker Engine, Docker Compose, Git и Python 3. Направьте DNS-запись A домена на IPv4 сервера. Если настроен IPv6, проверьте также AAAA. Откройте TCP 80 для проверки Let’s Encrypt и TCP 443 для HTTPS.
 
 ### 1. Скачать проект и включить HTTPS
 
-На сервере замените `ВАШ_ПУБЛИЧНЫЙ_IP` и `ВАША_ПОЧТА` на свои значения. Для IPv6 передайте `init` адрес без квадратных скобок, а в HTTPS-адресе укажите его в скобках.
+Замените `example.org` и `admin@example.org` своим доменом и контактной почтой. Для перехода с IP сначала [отключите прежний таймер](docs/DEPLOYMENT.md#переход-с-ip).
 
 ```bash
-sudo git clone --branch main https://github.com/LLergibt/open-flo.git /opt/open-flo
+sudo git clone https://github.com/LLergibt/open-flo.git /opt/open-flo
 cd /opt/open-flo
-sudo ./scripts/ip-tls.sh init ВАШ_ПУБЛИЧНЫЙ_IP ВАША_ПОЧТА
-sudo ./scripts/ip-tls.sh install-timer
-curl -gfsS 'https://ВАШ_ПУБЛИЧНЫЙ_IP/health'
+sudo ./scripts/domain-tls.sh init example.org admin@example.org
+curl -fsS https://example.org/health
 ```
 
-`init` собирает контейнеры и получает сертификат Let’s Encrypt. `install-timer` включает автоматическую проверку и продление сертификата. Если `/health` отвечает `{"status":"ok","database":"ok"}`, API подключён к базе. [Подробности развёртывания, диагностики и продления](docs/DEPLOYMENT.md)
+Команда `init` собирает контейнеры и получает сертификат Let’s Encrypt. Ответ `{"status":"ok","database":"ok"}` подтверждает подключение API к базе. Продление запускайте вручную командой `sudo ./scripts/domain-tls.sh renew` до истечения срока действия. [Проверка срока и продление](docs/DEPLOYMENT.md#3-ручное-продление)
 
 ### 2. Создать первого администратора
 
@@ -52,7 +51,7 @@ sudo ./scripts/create-admin.sh --docker
 
 ### 3. Создать аккаунты и связать их
 
-1. Откройте `https://ВАШ_ПУБЛИЧНЫЙ_IP/` в браузере и войдите под `root`.
+1. Откройте `https://example.org/` в браузере и войдите под `root`.
 2. В разделе **Аккаунты → Новый аккаунт** заполните логин, отображаемое имя и пароль. Создайте один аккаунт с ролью **Владелец дневника**, второй — с ролью **Партнёр**.
 3. Откройте **Пары → Связать аккаунты**, выберите оба аккаунта и нажмите **Связать аккаунты**. Партнёр увидит календарь владельца после входа под своим логином.
 
@@ -64,7 +63,7 @@ SQLite и ключ JWT лежат в именованном Docker-томе `ope
 
 ```bash
 sudo git pull --ff-only origin main
-sudo docker compose -p open-source-flo --env-file .env.ip-tls -f compose.prod.yaml up -d --build
+sudo docker compose -p open-source-flo --env-file .env.domain-tls -f compose.prod.yaml up -d --build
 ```
 
 Команда `docker compose down -v` удаляет тома, включая данные и сертификаты.
@@ -75,7 +74,7 @@ sudo docker compose -p open-source-flo --env-file .env.ip-tls -f compose.prod.ya
 - **Android.** Соберите APK с адресом своего API. На компьютере потребуются JDK 17 и Android SDK. [Подготовка Android SDK и сборка](apps/android/README.md#сборка-на-macos)
 
 ```bash
-./scripts/android.sh '-PAPI_BASE_URL=https://ВАШ_ПУБЛИЧНЫЙ_IP' assembleDebug
+./scripts/android.sh '-PAPI_BASE_URL=https://example.org' assembleDebug
 ```
 
 APK появится в `apps/android/app/build/outputs/apk/debug/app-debug.apk`.
