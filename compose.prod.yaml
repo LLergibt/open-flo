@@ -23,11 +23,9 @@ services:
       FLO_DOMAIN: ${FLO_DOMAIN:?Run scripts/domain-tls.sh init first}
     entrypoint: ["/bin/sh", "/deploy/configure-nginx.sh", "start"]
     ports:
-      - "80:80"
       - "443:443"
     volumes:
       - ./deploy/domain-tls:/deploy:ro
-      - acme-webroot:/var/www/acme:ro
       - nginx-tls:/tls:ro
     depends_on:
       - api
@@ -41,11 +39,9 @@ services:
     volumes:
       - ./deploy/domain-tls:/deploy:ro
       - acme-state:/etc/letsencrypt
-      - acme-webroot:/var/www/acme
       - nginx-tls:/tls
 
 volumes:
   flo-data:
   acme-state:
-  acme-webroot:
   nginx-tls:

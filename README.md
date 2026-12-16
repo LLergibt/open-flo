@@ -24,7 +24,7 @@ Open Flo развивается как open-source альтернатива Flo 
 
 ## Развёртывание на своём сервере
 
-Для установки нужны Linux, Docker Engine, Docker Compose, Git и Python 3. Направьте DNS-запись A домена на IPv4 сервера. Если настроен IPv6, проверьте также AAAA. Откройте TCP 80 для проверки Let’s Encrypt и TCP 443 для HTTPS.
+Для установки нужны Linux, Docker Engine, Docker Compose, Git и Python 3. Направьте DNS-запись A домена на IPv4 сервера. Если настроен IPv6, проверьте также AAAA. Откройте TCP 443 для HTTPS. Для ручной проверки DNS-01 нужен доступ к TXT-записям домена.
 
 ### 1. Скачать проект и включить HTTPS
 

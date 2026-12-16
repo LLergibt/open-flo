@@ -61,10 +61,14 @@ if command -v flock >/dev/null; then
     flock 9
 fi
 
+request_certificate() {
+    dc run --rm --no-deps certbot certonly --manual --preferred-challenges dns \
+        --cert-name "$FLO_DOMAIN" -d "$FLO_DOMAIN" --keep-until-expiring "$@"
+}
+
 publish_certificate() {
     # Only the serving certificate and key are copied to the Nginx volume.
     dc run -T --rm --no-deps --entrypoint sh certbot /deploy/publish-certificate.sh
-    dc exec -T web /bin/sh /deploy/configure-nginx.sh reload
 }
 
 case "${1:-}" in
@@ -86,11 +90,12 @@ case "${1:-}" in
         else
             printf 'FLO_DOMAIN=%s\n' "$domain" > "$config"
         fi
-        dc up -d --build api web
-        dc run -T --rm --no-deps certbot certonly --non-interactive --agree-tos --email "$email" \
-            --webroot --webroot-path /var/www/acme -d "$domain" \
-            --cert-name "$domain" --keep-until-expiring
+        read_config
+        dc build api web
+        request_certificate --agree-tos --email "$email"
         publish_certificate
+        dc up -d --no-build api web
+        dc exec -T web /bin/sh /deploy/configure-nginx.sh reload
         printf 'HTTPS configured at https://%s\n' "$domain"
         ;;
     renew)
@@ -98,13 +103,14 @@ case "${1:-}" in
         read_config
         # Start missing or stopped services without replacing containers during renewal.
         dc up -d --no-build --no-recreate api web
-        dc run -T --rm --no-deps certbot renew --non-interactive --cert-name "$FLO_DOMAIN"
+        request_certificate
         publish_certificate
+        dc exec -T web /bin/sh /deploy/configure-nginx.sh reload
         ;;
     dry-run)
         [ "$#" -eq 1 ] || usage
         read_config
-        dc run -T --rm --no-deps certbot renew --dry-run --non-interactive --cert-name "$FLO_DOMAIN"
+        request_certificate --dry-run
         ;;
     *) usage ;;
 esac
